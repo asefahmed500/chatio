@@ -4,7 +4,7 @@ import * as React from "react"
 import { ThemeProvider as NextThemesProvider } from "next-themes"
 
 /**
- * Theme is intentionally light-only for PulseChat — this provider exists purely
+ * Theme is intentionally light-only for ChatIO — this provider exists purely
  * to pin `class="light"` and keep next-themes' no-flash behavior.
  */
 export function ThemeProvider({

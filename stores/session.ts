@@ -23,7 +23,7 @@ export const useSession = create<SessionState>()(
       clearSession: () => set({ token: null, user: null }),
     }),
     {
-      name: "pulsechat-session",
+      name: "chatio-session",
       partialize: (state) => ({ token: state.token, user: state.user }),
     }
   )

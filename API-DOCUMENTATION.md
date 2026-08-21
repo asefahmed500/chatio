@@ -1,4 +1,4 @@
-# PulseChat API — Documentation
+# ChatIO API — Documentation
 
 > Verified against the live deployment on **Aug 21, 2026** with real requests.
 > The source Swagger spec documents request shapes only; every response below was
@@ -272,7 +272,7 @@ const socket = io("https://frontend-task-chatapp.onrender.com", {
 { "id": "6a882c48e5d6aac97521e787", "conversation": "...", "sender": "...", "text": "...", "createdAt": 1787309128378 }
 ```
 
-**Client policy (what PulseChat does):** send via `message:send` with an ack
+**Client policy (what ChatIO does):** send via `message:send` with an ack
 callback for delivery confirmation; fall back to `POST /messages` if the ack
 errors or times out. `message:new` is the sole append trigger after initial
 load — no polling. `conversation:updated` refreshes conversation metadata.
