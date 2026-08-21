@@ -45,75 +45,54 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    --color-section: var(--section);
+    --color-hairline: var(--hairline);
+    --color-brand-from: var(--brand-from);
+    --color-brand-to: var(--brand-to);
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    /* Brand: warm orange gradient accent, used sparingly (CTAs, unread, active) */
+    --background: #ffffff;
+    --foreground: #1a1a1e;
+    --card: #ffffff;
+    --card-foreground: #1a1a1e;
+    --popover: #ffffff;
+    --popover-foreground: #1a1a1e;
+    --primary: #e4572e;
+    --primary-foreground: #ffffff;
+    --secondary: #fafaf8;
+    --secondary-foreground: #1a1a1e;
+    --muted: #fafaf8;
+    --muted-foreground: #6f6f76;
+    --accent: #fff1ea;
+    --accent-foreground: #b5431f;
+    --destructive: #dc2626;
+    --border: #ebebe8;
+    --input: #ebebe8;
+    --ring: #ffb08a;
+    --chart-1: #ff7a30;
+    --chart-2: #e4572e;
+    --chart-3: #ffa36c;
+    --chart-4: #ffd4b8;
+    --chart-5: #fff1ea;
+    --radius: 0.75rem;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #1a1a1e;
+    --sidebar-primary: #e4572e;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #fafaf8;
+    --sidebar-accent-foreground: #1a1a1e;
+    --sidebar-border: #ededea;
+    --sidebar-ring: #ffb08a;
+    /* Custom tokens */
+    --section: #fafaf8;
+    --hairline: #ededea;
+    --brand-from: #ff7a30;
+    --brand-to: #e4572e;
+    --brand-shadow: rgba(228, 87, 46, 0.25);
+    --brand-shadow-hover: rgba(228, 87, 46, 0.32);
+    --brand-shadow-active: rgba(228, 87, 46, 0.2);
 }
 
 @layer base {
@@ -121,9 +100,113 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     }
   html {
     @apply font-sans;
     }
+  /* Typography: 600 for headlines (never 700), tight negative tracking. */
+  h1 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    }
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    }
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    }
+  h4, h5, h6 {
+    font-weight: 500;
+    }
+  strong, b {
+    font-weight: 500;
+    }
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--brand-from) 0%, var(--brand-to) 100%);
+}
+
+@utility text-brand-gradient {
+  background-image: linear-gradient(135deg, var(--brand-from) 0%, var(--brand-to) 100%);
+  background-clip: text;
+  color: transparent;
+}
+
+/* Primary gradient button: lift on hover, press on active. */
+.btn-brand {
+  background-image: linear-gradient(135deg, var(--brand-from) 0%, var(--brand-to) 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px var(--brand-shadow);
+  transition:
+    translate 150ms ease-out,
+    scale 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+.btn-brand:hover:not(:disabled) {
+  box-shadow: 0 6px 18px var(--brand-shadow-hover);
+  translate: 0 -1px;
+}
+.btn-brand:active:not(:disabled) {
+  scale: 0.97;
+  box-shadow: 0 2px 8px var(--brand-shadow-active);
+}
+
+/* Composer: soft brand glow around the border while focused. */
+.composer-glow {
+  transition:
+    border-color 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+.composer-glow:focus-within {
+  border-color: var(--brand-from);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--brand-from) 14%, transparent),
+    0 6px 24px -6px var(--brand-shadow);
+}
+
+/* Send button: periodic shine sweep across the gradient. */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.5) 50%,
+    transparent 60%
+  );
+  transform: translateX(-160%);
+  animation: shine-sweep 3.2s ease-in-out infinite;
+}
+.btn-shine:disabled::after {
+  animation: none;
+  opacity: 0;
+}
+@keyframes shine-sweep {
+  0%,
+  55% {
+    transform: translateX(-160%);
+  }
+  90%,
+  100% {
+    transform: translateX(160%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-shine::after {
+    animation: none;
+  }
 }
