@@ -1,5 +1,5 @@
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -10,6 +10,10 @@
 
 # testing
 /coverage
+# Playwright binary evidence — large traces/videos; keep text report + screenshots
+/tests/reports/artifacts/
+/tests/reports/html/
+/tests/reports/results.json
 
 # next.js
 /.next/
@@ -17,6 +21,9 @@
 
 # production
 /build
+/apps/api/dist/
+/apps/api/src/generated/
+/apps/api/uploads/
 
 # misc
 .DS_Store

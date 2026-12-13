@@ -19,11 +19,11 @@ const fontMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "ChatIO — Real-time chat that keeps up with you",
+    default: "ChatIO — The shared inbox for modern support teams",
     template: "%s · ChatIO",
   },
   description:
-    "ChatIO is a real-time messaging app with instant delivery, group conversations, and a message list that never yanks your scroll. Log in with a phone number and start talking.",
+    "ChatIO unifies email, web, API and MCP conversations in one calm shared inbox with internal notes, SLAs, a knowledge base and integrations for any system.",
 }
 
 export default function RootLayout({

@@ -4,12 +4,17 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3200",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev:api": "pnpm --filter @supportinbox/api dev",
+    "build:api": "pnpm --filter @supportinbox/shared build && pnpm --filter @supportinbox/api build",
+    "start:api": "pnpm --filter @supportinbox/api start",
+    "migrate": "pnpm --filter @supportinbox/api exec prisma migrate dev",
+    "db:generate": "pnpm --filter @supportinbox/shared build && pnpm --filter @supportinbox/api exec prisma generate"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -40,6 +45,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

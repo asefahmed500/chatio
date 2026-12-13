@@ -1,0 +1,474 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Identity & tenancy
+// ---------------------------------------------------------------------------
+
+model Tenant {
+  id                   String   @id @default(uuid()) @db.Uuid
+  name                 String   @db.VarChar(100)
+  slug                 String   @unique @db.VarChar(40)
+  plan                 String   @default("free") @db.VarChar(30)
+  stripeCustomerId     String?  @db.VarChar(100)
+  timezone             String   @default("UTC") @db.VarChar(60)
+  businessHours        Json     @default("{\"days\":[1,2,3,4,5],\"start\":\"09:00\",\"end\":\"17:00\"}")
+  settings             Json     @default("{}")
+  nextTicketNumber     Int      @default(1)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  memberships     Membership[]
+  invitations     Invitation[]
+  contacts        Contact[]
+  conversations   Conversation[]
+  messages        Message[]
+  tags            Tag[]
+  macros          Macro[]
+  articles        Article[]
+  slaPolicies     SlaPolicy[]
+  apiKeys         ApiKey[]
+  webhooks        WebhookEndpoint[]
+  auditLogs       AuditLog[]
+  ticketEvents    TicketEvent[]
+  csatResponses   CsatResponse[]
+  notifications   Notification[]
+  automationRules AutomationRule[]
+  drafts          Draft[]
+  teams           Team[]
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(200)
+  name         String    @db.VarChar(120)
+  passwordHash String    @db.VarChar(255)
+  avatarUrl    String?   @db.VarChar(500)
+  isSuperAdmin Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships         Membership[]
+  sentInvites         Invitation[]       @relation("InvitedBy")
+  assignedConversations Conversation[]   @relation("AssignedConversations")
+  authoredMessages    Message[]          @relation("AuthoredMessages")
+  auditLogs           AuditLog[]
+  notifications       Notification[]
+  drafts              Draft[]
+  articles            Article[]
+}
+
+model Membership {
+  id           String       @id @default(uuid()) @db.Uuid
+  tenantId     String       @db.Uuid
+  userId       String       @db.Uuid
+  role         Role         @default(AGENT)
+  availability Availability @default(ACTIVE)
+  skills       String[]     @default([])
+  languages    String[]     @default([])
+  createdAt    DateTime     @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId, role])
+}
+
+model Invitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  email       String    @db.VarChar(200)
+  role        Role      @default(AGENT)
+  token       String    @unique @db.VarChar(100)
+  invitedById String?   @db.Uuid
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invitedBy User?  @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, email])
+  @@index([token])
+}
+
+model Team {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  name      String   @db.VarChar(100)
+  createdAt DateTime @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@unique([tenantId, name])
+}
+
+// ---------------------------------------------------------------------------
+// Inbox core
+// ---------------------------------------------------------------------------
+
+model Contact {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  name       String   @db.VarChar(120)
+  email      String?  @db.VarChar(200)
+  phone      String?  @db.VarChar(50)
+  company    String?  @db.VarChar(150)
+  externalId String?  @db.VarChar(200)
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  messages      Message[]
+  csatResponses CsatResponse[]
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, email])
+  @@index([tenantId, name])
+}
+
+model Conversation {
+  id              String             @id @default(uuid()) @db.Uuid
+  tenantId        String             @db.Uuid
+  number          Int
+  reference       String             @db.VarChar(30)
+  subject         String             @db.VarChar(300)
+  contactId       String             @db.Uuid
+  assigneeId      String?            @db.Uuid
+  teamId          String?            @db.Uuid
+  status          ConversationStatus @default(OPEN)
+  priority        Priority           @default(NORMAL)
+  channel         Channel            @default(API)
+  slaPolicyId     String?            @db.Uuid
+  firstResponseAt DateTime?
+  resolvedAt      DateTime?
+  closedAt        DateTime?
+  reopenedAt      DateTime?
+  lastMessageAt   DateTime           @default(now())
+  snoozeUntil     DateTime?
+  externalId      String?            @db.VarChar(200)
+  idempotencyKey  String?            @db.VarChar(200)
+  version         Int                @default(0)
+  metadata        Json               @default("{}")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contact      Contact       @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignee     User?         @relation("AssignedConversations", fields: [assigneeId], references: [id], onDelete: SetNull)
+  team         Team?         @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  slaPolicy    SlaPolicy?    @relation("ConversationSla", fields: [slaPolicyId], references: [id], onDelete: SetNull)
+  messages     Message[]
+  tags         Tag[]
+  events       TicketEvent[]
+  csatResponses CsatResponse[]
+  drafts       Draft[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, externalId])
+  @@index([tenantId, status, lastMessageAt])
+  @@index([tenantId, assigneeId, status])
+  @@index([tenantId, priority, status])
+  @@index([tenantId, channel])
+}
+
+model Message {
+  id               String      @id @default(uuid()) @db.Uuid
+  tenantId         String      @db.Uuid
+  conversationId   String      @db.Uuid
+  authorType       AuthorType
+  authorId         String?     @db.Uuid
+  contactId        String?     @db.Uuid
+  body             String
+  isInternal       Boolean     @default(false)
+  attachments      Json        @default("[]")
+  externalMessageId String?    @db.VarChar(300)
+  createdAt        DateTime    @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User?        @relation("AuthoredMessages", fields: [authorId], references: [id], onDelete: SetNull)
+  contact      Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, externalMessageId])
+  @@index([tenantId, conversationId, createdAt])
+}
+
+model Tag {
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @db.Uuid
+  name          String         @db.VarChar(60)
+  color         String         @default("#6366f1") @db.VarChar(20)
+  createdAt     DateTime       @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@unique([tenantId, name])
+}
+
+model SlaPolicy {
+  id                  String         @id @default(uuid()) @db.Uuid
+  tenantId            String         @db.Uuid
+  name                String         @db.VarChar(100)
+  priority            Priority?
+  firstResponseMinutes Int
+  resolutionMinutes   Int
+  businessHoursOnly   Boolean        @default(true)
+  active              Boolean        @default(true)
+  createdAt           DateTime       @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations Conversation[] @relation("ConversationSla")
+
+  @@unique([tenantId, name])
+  @@index([tenantId, priority, active])
+}
+
+model Macro {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  name      String   @db.VarChar(100)
+  body      String
+  actions   Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+}
+
+model Article {
+  id          String        @id @default(uuid()) @db.Uuid
+  tenantId    String        @db.Uuid
+  title       String        @db.VarChar(200)
+  slug        String        @db.VarChar(220)
+  body        String
+  status      ArticleStatus @default(DRAFT)
+  internal    Boolean       @default(false)
+  authorId    String?       @db.Uuid
+  views       Int           @default(0)
+  helpful     Int           @default(0)
+  unhelpful   Int           @default(0)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status, internal])
+}
+
+model AutomationRule {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  name      String   @db.VarChar(100)
+  enabled   Boolean  @default(true)
+  order     Int      @default(0)
+  trigger   String   @db.VarChar(50)
+  conditions Json    @default("[]")
+  actions   Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, enabled, order])
+}
+
+// ---------------------------------------------------------------------------
+// Integrations, automation & compliance
+// ---------------------------------------------------------------------------
+
+model ApiKey {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @db.Uuid
+  name       String    @db.VarChar(100)
+  keyHash    String    @unique @db.VarChar(100)
+  prefix     String    @db.VarChar(20)
+  scopes     String[]
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, revokedAt])
+}
+
+model WebhookEndpoint {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  url       String   @db.VarChar(2000)
+  secret    String   @db.VarChar(200)
+  events    String[]
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([tenantId, active])
+}
+
+model WebhookDelivery {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  endpointId   String    @db.Uuid
+  event        String    @db.VarChar(80)
+  payload      Json
+  status       String    @default("PENDING") @db.VarChar(20)
+  attempts     Int       @default(0)
+  responseCode Int?
+  nextAttemptAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, nextAttemptAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String?  @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String   @db.VarChar(100)
+  targetType String?  @db.VarChar(60)
+  targetId   String?  @db.VarChar(100)
+  metadata   Json     @default("{}")
+  ip         String?  @db.VarChar(50)
+  createdAt  DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor  User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+}
+
+model TicketEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  conversationId String   @db.Uuid
+  type           String   @db.VarChar(80)
+  actorId        String?  @db.Uuid
+  data           Json     @default("{}")
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, conversationId, createdAt])
+}
+
+model CsatResponse {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  conversationId String   @db.Uuid
+  contactId      String?  @db.Uuid
+  rating         Int
+  comment        String?
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contact      Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, conversationId])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid
+  userId    String    @db.Uuid
+  type      String    @db.VarChar(80)
+  title     String    @db.VarChar(200)
+  body      String?
+  data      Json      @default("{}")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, readAt])
+}
+
+model Draft {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  conversationId String   @db.Uuid
+  userId         String   @db.Uuid
+  body           String
+  updatedAt      DateTime @updatedAt
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  OWNER
+  ADMIN
+  AGENT
+}
+
+enum Availability {
+  ACTIVE
+  AWAY
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum Channel {
+  EMAIL
+  WIDGET
+  PORTAL
+  API
+  MCP
+  WEBHOOK
+}
+
+enum AuthorType {
+  AGENT
+  CONTACT
+  SYSTEM
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
