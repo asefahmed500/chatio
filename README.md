@@ -24,12 +24,12 @@ psql -U postgres -d supportinbox -f apps/api/prisma/setup-role.sql
 
 # 2. install + generate
 pnpm install
-pnpm --filter @supportinbox/shared build
-pnpm --filter @supportinbox/api exec prisma migrate dev
-pnpm --filter @supportinbox/api exec prisma generate
+pnpm --filter @chatio/shared build
+pnpm --filter @chatio/api exec prisma migrate dev
+pnpm --filter @chatio/api exec prisma generate
 
 # 3. run (API on :3101, web on :3000)
-pnpm --filter @supportinbox/api dev
+pnpm --filter @chatio/api dev
 pnpm dev
 ```
 
@@ -54,7 +54,7 @@ node apps/api/mcp-test.mjs        # MCP initialize + tools/list
 powershell -File apps/api/smoke-test.ps1   # register→ticket→reply→analytics
 ```
 
-See [`API-DOCUMENTATION.md`](./API-DOCUMENTATION.md) for endpoints, scopes and MCP tool names.
+See [`docs/API-DOCUMENTATION.md`](./docs/API-DOCUMENTATION.md) for endpoints, scopes and MCP tool names.
 
 ## Email, billing and SLA clocks
 

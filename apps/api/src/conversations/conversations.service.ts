@@ -9,7 +9,7 @@ import type {
   ListConversationsInput,
   Priority,
   UpdateConversationInput,
-} from "@supportinbox/shared";
+} from "@chatio/shared";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { JwtClaims } from "../auth/jwt-claims.js";
 import { AuditService } from "../audit/audit.service.js";
@@ -273,80 +273,94 @@ export class ConversationsService {
     actor: JwtClaims,
     input: UpdateConversationInput
   ): Promise<ConversationRecord> {
-    const updated = await this.ctx.run(tenantId, async (tx) => {
-      const before = await this.load(tx, tenantId, id);
-      const now = new Date();
-      const data: Prisma.ConversationUncheckedUpdateInput = { version: { increment: 1 } };
-      const metadata = { ...((before.metadata as Record<string, unknown> | null) ?? {}) };
-      if (input.status === "PENDING" && before.status !== "PENDING") {
-        metadata.slaPausedAt = now.toISOString();
-      } else if (input.status && input.status !== "PENDING" && before.status === "PENDING") {
-        const pauseMs = metadata.slaPausedAt
-          ? now.getTime() - new Date(String(metadata.slaPausedAt)).getTime()
-          : 0;
-        metadata.slaPausedTotalMs = Number(metadata.slaPausedTotalMs ?? 0) + Math.max(0, pauseMs);
-        delete metadata.slaPausedAt;
-      }
-      data.metadata = metadata as Prisma.InputJsonValue;
-
-      if (input.priority) data.priority = input.priority;
-      if (input.assigneeId !== undefined) data.assigneeId = input.assigneeId;
-      if (input.teamId !== undefined) data.teamId = input.teamId;
-      if (input.snoozeUntil !== undefined) {
-        data.snoozeUntil = input.snoozeUntil ? new Date(input.snoozeUntil) : null;
-      }
-
-      if (input.status) {
-        data.status = input.status;
-        if (input.status === "RESOLVED") {
-          data.resolvedAt = now;
-          data.closedAt = null;
-        } else if (input.status === "CLOSED") {
-          data.closedAt = now;
-          data.resolvedAt = before.resolvedAt ?? now;
-        } else {
-          if (before.resolvedAt && !before.reopenedAt) data.reopenedAt = now;
-          data.resolvedAt = null;
-          data.closedAt = null;
-        }
-      }
-
-      if (input.tagIds) {
-        await tx.conversation.update({
-          where: { id },
-          data: { tags: { set: input.tagIds.map((tagId) => ({ id: tagId })) } },
-        });
-      }
-
-      const conversation = await tx.conversation.update({ where: { id }, data, include });
-
-      await tx.ticketEvent.create({
-        data: {
-          tenantId,
-          conversationId: id,
-          type: input.status ? `status.${input.status.toLowerCase()}` : "conversation.updated",
-          actorId: actorUserId(actor.sub),
-          data: { changes: input } as Prisma.InputJsonValue,
-        },
-      });
-      await this.audit.record(tx, {
-        tenantId,
-        actorId: actorUserId(actor.sub),
-        action: "conversation.updated",
-        targetType: "Conversation",
-        targetId: id,
-        metadata: input as Record<string, unknown>,
-      });
-      await this.webhooks.enqueue(tx, tenantId, "conversation.updated", { conversation });
-      return conversation;
-    });
-
+    const updated = await this.ctx.run(tenantId, (tx) =>
+      this.applyUpdate(tx, tenantId, id, actor, input)
+    );
     this.realtime.emitToTenant(tenantId, SOCKET_EVENTS.CONVERSATION_UPDATED, updated);
     return updated;
   }
 
   async assignToMe(tenantId: string, id: string, actor: JwtClaims): Promise<ConversationRecord> {
     return this.update(tenantId, id, actor, { assigneeId: actor.sub });
+  }
+
+  /**
+   * Applies a change set inside an open transaction. Single and bulk updates
+   * both go through here, so they set `resolvedAt`, record ticket events and
+   * pause SLA timers in exactly the same way.
+   */
+  private async applyUpdate(
+    tx: TenantTx,
+    tenantId: string,
+    id: string,
+    actor: JwtClaims,
+    input: UpdateConversationInput
+  ): Promise<ConversationRecord> {
+    const before = await this.load(tx, tenantId, id);
+    const now = new Date();
+    const data: Prisma.ConversationUncheckedUpdateInput = { version: { increment: 1 } };
+    const metadata = { ...((before.metadata as Record<string, unknown> | null) ?? {}) };
+    if (input.status === "PENDING" && before.status !== "PENDING") {
+      metadata.slaPausedAt = now.toISOString();
+    } else if (input.status && input.status !== "PENDING" && before.status === "PENDING") {
+      const pauseMs = metadata.slaPausedAt
+        ? now.getTime() - new Date(String(metadata.slaPausedAt)).getTime()
+        : 0;
+      metadata.slaPausedTotalMs = Number(metadata.slaPausedTotalMs ?? 0) + Math.max(0, pauseMs);
+      delete metadata.slaPausedAt;
+    }
+    data.metadata = metadata as Prisma.InputJsonValue;
+
+    if (input.priority) data.priority = input.priority;
+    if (input.assigneeId !== undefined) data.assigneeId = input.assigneeId;
+    if (input.teamId !== undefined) data.teamId = input.teamId;
+    if (input.snoozeUntil !== undefined) {
+      data.snoozeUntil = input.snoozeUntil ? new Date(input.snoozeUntil) : null;
+    }
+
+    if (input.status) {
+      data.status = input.status;
+      if (input.status === "RESOLVED") {
+        data.resolvedAt = now;
+        data.closedAt = null;
+      } else if (input.status === "CLOSED") {
+        data.closedAt = now;
+        data.resolvedAt = before.resolvedAt ?? now;
+      } else {
+        if (before.resolvedAt && !before.reopenedAt) data.reopenedAt = now;
+        data.resolvedAt = null;
+        data.closedAt = null;
+      }
+    }
+
+    if (input.tagIds) {
+      await tx.conversation.update({
+        where: { id },
+        data: { tags: { set: input.tagIds.map((tagId) => ({ id: tagId })) } },
+      });
+    }
+
+    const conversation = await tx.conversation.update({ where: { id }, data, include });
+
+    await tx.ticketEvent.create({
+      data: {
+        tenantId,
+        conversationId: id,
+        type: input.status ? `status.${input.status.toLowerCase()}` : "conversation.updated",
+        actorId: actorUserId(actor.sub),
+        data: { changes: input } as Prisma.InputJsonValue,
+      },
+    });
+    await this.audit.record(tx, {
+      tenantId,
+      actorId: actorUserId(actor.sub),
+      action: "conversation.updated",
+      targetType: "Conversation",
+      targetId: id,
+      metadata: input as Record<string, unknown>,
+    });
+    await this.webhooks.enqueue(tx, tenantId, "conversation.updated", { conversation });
+    return conversation;
   }
 
   async merge(tenantId: string, primaryId: string, duplicateIds: string[], actor: JwtClaims) {
@@ -395,42 +409,23 @@ export class ConversationsService {
     actor: JwtClaims,
     input: UpdateConversationInput
   ): Promise<number> {
-    return this.ctx.run(tenantId, async (tx) => {
-      let count = 0;
-      for (const id of ids) {
+    const updated: ConversationRecord[] = [];
+    await this.ctx.run(tenantId, async (tx) => {
+      for (const id of new Set(ids)) {
         try {
-          await this.updateInTx(tx, tenantId, id, actor, input);
-          count += 1;
-        } catch {
-          // skip rows the actor cannot access
+          updated.push(await this.applyUpdate(tx, tenantId, id, actor, input));
+        } catch (error) {
+          // Skip conversations this tenant cannot see. Anything else must fail
+          // the whole batch: inside one transaction a failed statement would
+          // otherwise poison every write that follows it.
+          if (error instanceof NotFoundException) continue;
+          throw error;
         }
       }
-      return count;
     });
-  }
-
-  /** Used by bulk operations that already own a transaction. */
-  private async updateInTx(
-    tx: TenantTx,
-    tenantId: string,
-    id: string,
-    actor: JwtClaims,
-    input: UpdateConversationInput
-  ): Promise<void> {
-    const data: Prisma.ConversationUncheckedUpdateInput = { version: { increment: 1 } };
-    if (input.status) data.status = input.status;
-    if (input.priority) data.priority = input.priority;
-    if (input.assigneeId !== undefined) data.assigneeId = input.assigneeId;
-    const exists = await tx.conversation.findFirst({ where: { id, tenantId }, select: { id: true } });
-    if (!exists) throw new NotFoundException();
-    await tx.conversation.update({ where: { id }, data });
-    await this.audit.record(tx, {
-      tenantId,
-      actorId: actorUserId(actor.sub),
-      action: "conversation.bulk_updated",
-      targetType: "Conversation",
-      targetId: id,
-      metadata: input as Record<string, unknown>,
-    });
+    for (const conversation of updated) {
+      this.realtime.emitToTenant(tenantId, SOCKET_EVENTS.CONVERSATION_UPDATED, conversation);
+    }
+    return updated.length;
   }
 }

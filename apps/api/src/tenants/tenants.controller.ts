@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import type { Role } from "@supportinbox/shared";
+import type { Role } from "@chatio/shared";
 import { CurrentUser, Roles } from "../common/decorators.js";
 import { JwtAuthGuard } from "../common/guards.js";
 import type { JwtClaims } from "../auth/jwt-claims.js";

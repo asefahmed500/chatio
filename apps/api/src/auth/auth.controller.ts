@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from "@nestjs/common";
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from "@supportinbox/shared";
+import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from "@chatio/shared";
 import { ZodPipe } from "../common/zod.pipe.js";
 import { CurrentUser } from "../common/decorators.js";
 import { JwtAuthGuard } from "../common/guards.js";

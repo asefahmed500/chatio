@@ -1,19 +1,21 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import {
+  bulkUpdateConversationsSchema,
   createConversationSchema,
   listConversationsSchema,
   updateConversationSchema,
+  type BulkUpdateConversationsInput,
   type CreateConversationInput,
   type ListConversationsInput,
   type UpdateConversationInput,
-} from "@supportinbox/shared";
+} from "@chatio/shared";
 import { CurrentUser, Roles } from "../common/decorators.js";
 import { JwtAuthGuard } from "../common/guards.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import type { JwtClaims } from "../auth/jwt-claims.js";
 import { ConversationsService } from "./conversations.service.js";
 import { MessagesService } from "../messages/messages.service.js";
-import { createMessageSchema, type CreateMessageInput } from "@supportinbox/shared";
+import { createMessageSchema, type CreateMessageInput } from "@chatio/shared";
 
 @Controller("conversations")
 @UseGuards(JwtAuthGuard)
@@ -34,9 +36,9 @@ export class ConversationsController {
   @Post("bulk")
   bulk(
     @CurrentUser() user: JwtClaims,
-    @Body() body: { ids: string[]; changes: UpdateConversationInput }
+    @Body(new ZodPipe(bulkUpdateConversationsSchema)) body: BulkUpdateConversationsInput
   ) {
-    return this.conversations.bulk(user.tenantId, body.ids ?? [], user, body.changes ?? {});
+    return this.conversations.bulk(user.tenantId, body.ids, user, body.changes);
   }
 
   @Get()

@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated output is not source.
+    "apps/api/dist/**",
+    "packages/shared/dist/**",
+    "apps/api/src/generated/**",
+    // Local binary evidence from test runs.
+    "tests/reports/**",
   ]),
 ]);
 

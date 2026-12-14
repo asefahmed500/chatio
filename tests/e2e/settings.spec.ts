@@ -27,13 +27,26 @@ test("workspace settings persist to database", async ({ page, request }) => {
 test("email channel configuration masks secrets and API keys can be created/revoked", async ({ page, request }) => {
   const session = await loginAsOwner(page, request)
 
+  // Unique name keeps the DB assertions exact across repeated runs.
+  const keyName = `E2E key ${Date.now().toString().slice(-6)}`
   await page.goto("/app/settings/api-keys")
-  await page.getByPlaceholder("Key name, e.g. Zapier").fill("E2E key")
+  await page.getByPlaceholder("Key name, e.g. Zapier").fill(keyName)
   await page.getByRole("button", { name: "Create key" }).click()
   await expect(page.getByText(/copy this key now/i)).toBeVisible()
-  expect(recordCount("ApiKey", `"name" = 'E2E key'`)).toBeGreaterThanOrEqual(1)
-  await page.getByRole("row", { name: /E2E key/ }).getByRole("button", { name: "Revoke" }).first().click()
-  expect(recordCount("ApiKey", `"name" = 'E2E key' AND "revokedAt" IS NOT NULL`)).toBeGreaterThanOrEqual(1)
+  expect(recordCount("ApiKey", `"name" = '${keyName}'`)).toBe(1)
+
+  // Cancelling the confirmation must revoke nothing.
+  await page.getByRole("row", { name: new RegExp(keyName) }).getByRole("button", { name: "Revoke" }).first().click()
+  await expect(page.getByRole("alertdialog")).toContainText(keyName)
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByRole("alertdialog")).toBeHidden()
+  expect(recordCount("ApiKey", `"name" = '${keyName}' AND "revokedAt" IS NOT NULL`)).toBe(0)
+
+  // Confirming revokes it, and the dialog only closes once the API agrees.
+  await page.getByRole("row", { name: new RegExp(keyName) }).getByRole("button", { name: "Revoke" }).first().click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Revoke key" }).click()
+  await expect(page.getByRole("alertdialog")).toBeHidden()
+  expect(recordCount("ApiKey", `"name" = '${keyName}' AND "revokedAt" IS NOT NULL`)).toBe(1)
 
   await page.goto("/app/settings/email")
   await page.getByPlaceholder("support@yourcompany.com").fill("support@qa-hq.test")
@@ -46,7 +59,7 @@ test("email channel configuration masks secrets and API keys can be created/revo
 test("webhooks and portal settings pages are functional", async ({ page, request }) => {
   const session = await loginAsOwner(page, request)
   await page.goto("/app/settings/webhooks")
-  await page.getByPlaceholder("https://your-system.com/hooks/support").fill("http://localhost:3999/hook")
+  await page.getByPlaceholder("your-system.com/hooks/support").fill("http://localhost:3999/hook")
   await page.getByRole("button", { name: "Add endpoint" }).click()
   await expect(page.getByText(/signing secret/i)).toBeVisible()
   expect(recordCount("WebhookEndpoint", `"url" = 'http://localhost:3999/hook'`)).toBeGreaterThanOrEqual(1)

@@ -100,6 +100,20 @@ export type CreateMessageInput = z.infer<typeof createMessageSchema>;
 export type UpdateConversationInput = z.infer<typeof updateConversationSchema>;
 export type ListConversationsInput = z.infer<typeof listConversationsSchema>;
 
+/**
+ * Bulk update payload. `changes` goes through the same schema as a single
+ * update, so an invalid status or priority is rejected instead of silently
+ * skipped, and unknown keys are stripped.
+ */
+export const bulkUpdateConversationsSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+  changes: updateConversationSchema.refine(
+    (changes) => Object.keys(changes).length > 0,
+    { message: "Provide at least one change" }
+  ),
+});
+export type BulkUpdateConversationsInput = z.infer<typeof bulkUpdateConversationsSchema>;
+
 /** Shape returned by the API for an agent session. */
 export interface SessionUser {
   id: string;

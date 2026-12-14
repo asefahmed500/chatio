@@ -1,4 +1,4 @@
-import type { Role } from "@supportinbox/shared";
+import type { Role } from "@chatio/shared";
 
 export interface JwtClaims {
   sub: string;

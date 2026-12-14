@@ -3,7 +3,7 @@ import { API } from "../helpers/api"
 import { conversationCount, messageCount, recordCount } from "../helpers/db"
 
 test.describe("Inbox workflows", () => {
-  test("creates a ticket through the UI and persists it", async ({ authedPage, session }) => {
+  test("creates a ticket through the UI and persists it", async ({ authedPage }) => {
     const subject = `E2E ticket ${Date.now().toString().slice(-6)}`
     await authedPage.getByRole("button", { name: /new conversation/i }).click()
     await authedPage.getByPlaceholder("Subject").fill(subject)
@@ -37,7 +37,7 @@ test.describe("Inbox workflows", () => {
     await expect(authedPage.getByText("Our agent reply from E2E")).toBeVisible()
     expect(messageCount(conversation.id)).toBeGreaterThanOrEqual(2)
 
-    await authedPage.getByRole("button", { name: "Internal note" }).click()
+    await authedPage.getByRole("tab", { name: "Internal note" }).click()
     await authedPage.getByPlaceholder(/notes are only visible/i).fill("Private note from E2E")
     await authedPage.getByRole("button", { name: "Add note" }).click()
     await expect(authedPage.getByText("Private note from E2E")).toBeVisible()
@@ -51,7 +51,7 @@ test.describe("Inbox workflows", () => {
       authedPage.getByRole("button", { name: "Resolve", exact: true }).click(),
     ])
     expect(resolveResponse.status()).toBe(201)
-    await expect(authedPage.getByText("RESOLVED").first()).toBeVisible()
+    await expect(authedPage.getByText("Resolved", { exact: true }).first()).toBeVisible()
     const resolved = await request.get(`${API}/conversations/${conversation.id}`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })

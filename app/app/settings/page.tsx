@@ -1,39 +1,87 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Check, ChevronRight, CreditCard, KeyRound, Mail, UsersRound, Webhook } from "lucide-react"
+
+import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { KeyRound, Mail, CreditCard, Webhook, UsersRound } from "lucide-react"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import { useActionDone } from "@/hooks/use-action-done"
 import { api } from "@/lib/api-client"
+import { cn } from "@/lib/utils"
+
+const integrations = [
+  { href: "/app/settings/email", title: "Email channel", detail: "SMTP, IMAP and survey timing.", icon: Mail },
+  { href: "/app/settings/billing", title: "Billing", detail: "Plan and payment details.", icon: CreditCard },
+  { href: "/app/settings/webhooks", title: "Outbound webhooks", detail: "Send events to other systems.", icon: Webhook },
+  { href: "/app/settings/portal", title: "Customer portal", detail: "Passwordless links for customers.", icon: UsersRound },
+  { href: "/app/settings/api-keys", title: "API keys & MCP access", detail: "Let any external system or AI agent use your inbox.", icon: KeyRound },
+]
+
+type Tenant = Record<string, unknown>
 
 export default function SettingsPage() {
-  const queryClient = useQueryClient()
   const tenant = useQuery({ queryKey: ["tenant"], queryFn: api.tenant })
-  const [name, setName] = useState("")
-  const [timezone, setTimezone] = useState("UTC")
-  const [days, setDays] = useState("1,2,3,4,5")
-  const [start, setStart] = useState("09:00")
-  const [end, setEnd] = useState("17:00")
-  const [holidays, setHolidays] = useState("")
-  const [assignment, setAssignment] = useState("none")
-  const [saved, setSaved] = useState(false)
 
-  useEffect(() => {
-    if (tenant.data) {
-      setName(String(tenant.data.name ?? ""))
-      setTimezone(String(tenant.data.timezone ?? "UTC"))
-      const settings = (tenant.data.settings ?? {}) as Record<string, unknown>
-      const hours = (settings.businessHours ?? {}) as Record<string, unknown>
-      const assign = (settings.assignment ?? {}) as Record<string, unknown>
-      setDays(((hours.days as number[] | undefined) ?? [1, 2, 3, 4, 5]).join(","))
-      setStart(String(hours.start ?? "09:00"))
-      setEnd(String(hours.end ?? "17:00"))
-      setHolidays(((hours.holidays as string[] | undefined) ?? []).join(", "))
-      setAssignment(String(assign.mode ?? "none"))
-    }
-  }, [tenant.data])
+  return (
+    <div className="h-full overflow-y-auto p-6">
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Settings" description="Workspace details and integrations." />
+
+        {tenant.data ? (
+          // Keyed by tenant so switching workspace rebuilds the form. Within one
+          // workspace the form keeps the user's edits: nothing syncs from effects.
+          <WorkspaceForm key={String(tenant.data.id)} tenant={tenant.data} />
+        ) : (
+          <Skeleton className="h-64 w-full" />
+        )}
+
+        <div className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium">Integrations</h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+            {integrations.map(({ href, title, detail, icon: Icon }) => (
+              <Item key={href} variant="outline" render={<Link href={href} />} className="h-full">
+                <ItemMedia variant="icon">
+                  <Icon />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>{title}</ItemTitle>
+                  <ItemDescription>{detail}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </ItemActions>
+              </Item>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function WorkspaceForm({ tenant }: { tenant: Tenant }) {
+  const queryClient = useQueryClient()
+  const settings = (tenant.settings ?? {}) as Record<string, unknown>
+  const hours = (settings.businessHours ?? {}) as Record<string, unknown>
+  const assign = (settings.assignment ?? {}) as Record<string, unknown>
+
+  // Initialised from the loaded workspace exactly once, on mount.
+  const [name, setName] = useState(String(tenant.name ?? ""))
+  const [timezone, setTimezone] = useState(String(tenant.timezone ?? "UTC"))
+  const [days, setDays] = useState(((hours.days as number[] | undefined) ?? [1, 2, 3, 4, 5]).join(","))
+  const [start, setStart] = useState(String(hours.start ?? "09:00"))
+  const [end, setEnd] = useState(String(hours.end ?? "17:00"))
+  const [holidays, setHolidays] = useState(((hours.holidays as string[] | undefined) ?? []).join(", "))
+  const [assignment, setAssignment] = useState(String(assign.mode ?? "none"))
 
   const save = useMutation({
     mutationFn: () =>
@@ -49,88 +97,61 @@ export default function SettingsPage() {
         settings: { assignment: { mode: assignment } },
       }),
     onSuccess: async () => {
-      setSaved(true)
       await queryClient.invalidateQueries({ queryKey: ["tenant"] })
     },
   })
+  const saved = useActionDone(save.isSuccess, save.submittedAt)
 
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
-      <p className="text-sm text-muted-foreground">Workspace details and integrations.</p>
-      <div className="mt-5 max-w-xl space-y-4 rounded-lg border bg-white p-5">
-        <div className="space-y-2">
-          <label htmlFor="settings-name" className="text-sm font-medium">Workspace name</label>
-          <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="settings-timezone" className="text-sm font-medium">Timezone</label>
-          <Input id="settings-timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="settings-days" className="text-sm font-medium">Working days (0=Sun … 6=Sat)</label>
-          <Input id="settings-days" value={days} onChange={(e) => setDays(e.target.value)} placeholder="1,2,3,4,5" />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2"><label htmlFor="settings-start" className="text-sm font-medium">Start</label><Input id="settings-start" value={start} onChange={(e) => setStart(e.target.value)} /></div>
-          <div className="space-y-2"><label htmlFor="settings-end" className="text-sm font-medium">End</label><Input id="settings-end" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="settings-holidays" className="text-sm font-medium">Holidays (YYYY-MM-DD, comma separated)</label>
-          <Input id="settings-holidays" value={holidays} onChange={(e) => setHolidays(e.target.value)} placeholder="2026-12-25, 2026-12-26" />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="settings-assignment" className="text-sm font-medium">Automatic assignment</label>
-          <select id="settings-assignment" value={assignment} onChange={(e) => setAssignment(e.target.value)} className="w-full rounded-md border bg-white px-3 py-2 text-sm">
-            <option value="none">None — manual triage</option>
-            <option value="round_robin">Round robin</option>
-            <option value="load_balanced">Least busy agent</option>
-          </select>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>Save changes</Button>
-          {saved && <span className="text-sm text-emerald-600">Saved</span>}
-        </div>
-      </div>
-      <div className="mt-4 grid max-w-xl gap-3 sm:grid-cols-2">
-        <Link href="/app/settings/email" className="flex items-center gap-3 rounded-lg border bg-white p-5 hover:bg-muted/50">
-          <Mail className="size-5 text-orange-600" />
-          <div>
-            <p className="text-sm font-medium">Email channel</p>
-            <p className="text-xs text-muted-foreground">SMTP, IMAP and survey timing.</p>
-          </div>
-        </Link>
-        <Link href="/app/settings/billing" className="flex items-center gap-3 rounded-lg border bg-white p-5 hover:bg-muted/50">
-          <CreditCard className="size-5 text-orange-600" />
-          <div>
-            <p className="text-sm font-medium">Billing</p>
-            <p className="text-xs text-muted-foreground">Plan and payment details.</p>
-          </div>
-        </Link>
-      </div>
-      <div className="mt-3 grid max-w-xl gap-3 sm:grid-cols-2">
-        <Link href="/app/settings/webhooks" className="flex items-center gap-3 rounded-lg border bg-white p-5 hover:bg-muted/50">
-          <Webhook className="size-5 text-orange-600" />
-          <div>
-            <p className="text-sm font-medium">Outbound webhooks</p>
-            <p className="text-xs text-muted-foreground">Send events to other systems.</p>
-          </div>
-        </Link>
-        <Link href="/app/settings/portal" className="flex items-center gap-3 rounded-lg border bg-white p-5 hover:bg-muted/50">
-          <UsersRound className="size-5 text-orange-600" />
-          <div>
-            <p className="text-sm font-medium">Customer portal</p>
-            <p className="text-xs text-muted-foreground">Passwordless links for customers.</p>
-          </div>
-        </Link>
-      </div>
-      <Link href="/app/settings/api-keys" className="mt-4 flex max-w-xl items-center gap-3 rounded-lg border bg-white p-5 hover:bg-muted/50">
-        <KeyRound className="size-5 text-orange-600" />
-        <div>
-          <p className="text-sm font-medium">API keys & MCP access</p>
-          <p className="text-xs text-muted-foreground">Let any external system or AI agent use your inbox.</p>
-        </div>
-      </Link>
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Workspace</CardTitle>
+        <CardDescription>These settings drive SLA timers and how new tickets are assigned.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <FieldGroup className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Field>
+            <FieldLabel htmlFor="settings-name">Workspace name</FieldLabel>
+            <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="settings-timezone">Timezone</FieldLabel>
+            <Input id="settings-timezone" value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+            <FieldDescription>An IANA zone, for example Europe/London.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="settings-days">Working days (0=Sun … 6=Sat)</FieldLabel>
+            <Input id="settings-days" value={days} onChange={(event) => setDays(event.target.value)} placeholder="1,2,3,4,5" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="settings-start">Start</FieldLabel>
+            <Input id="settings-start" type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="settings-end">End</FieldLabel>
+            <Input id="settings-end" type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
+            <FieldDescription>SLA clocks only run between start and end on working days.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="settings-assignment">Automatic assignment</FieldLabel>
+            <NativeSelect id="settings-assignment" value={assignment} onChange={(event) => setAssignment(event.target.value)}>
+              <NativeSelectOption value="none">None — manual triage</NativeSelectOption>
+              <NativeSelectOption value="round_robin">Round robin</NativeSelectOption>
+              <NativeSelectOption value="load_balanced">Least busy agent</NativeSelectOption>
+            </NativeSelect>
+          </Field>
+          <Field className="md:col-span-2 xl:col-span-3">
+            <FieldLabel htmlFor="settings-holidays">Holidays (YYYY-MM-DD, comma separated)</FieldLabel>
+            <Input id="settings-holidays" value={holidays} onChange={(event) => setHolidays(event.target.value)} placeholder="2026-12-25, 2026-12-26" />
+          </Field>
+        </FieldGroup>
+      </CardContent>
+      <CardFooter>
+        <Button onClick={() => save.mutate()} disabled={save.isPending} className={cn(saved && "action-done")}>
+          {save.isPending ? <Spinner data-icon="inline-start" /> : saved ? <Check data-icon="inline-start" /> : null}
+          {saved ? "Saved" : "Save changes"}
+        </Button>
+      </CardFooter>
+    </Card>
   )
 }

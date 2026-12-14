@@ -8,8 +8,11 @@ test("analytics dashboard renders live metrics from the API", async ({ authedPag
   await expect(authedPage.getByText("Backlog aging")).toBeVisible()
   await expect(authedPage.getByText("New conversations by day")).toBeVisible()
   const [response] = await Promise.all([
-    authedPage.waitForResponse((r) => r.url().includes("/api/analytics/overview")),
-    authedPage.getByRole("combobox").first().selectOption("7"),
+    authedPage.waitForResponse((r) => r.url().includes("/api/analytics/overview") && r.url().includes("days=7")),
+    (async () => {
+      await authedPage.getByRole("combobox", { name: "Date range" }).click()
+      await authedPage.getByRole("option", { name: "Last 7 days" }).click()
+    })(),
   ])
   expect(response.status()).toBe(200)
 })

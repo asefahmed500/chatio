@@ -1,5 +1,5 @@
 import { applyDecorators, createParamDecorator, type ExecutionContext, SetMetadata, UseGuards } from "@nestjs/common";
-import type { Role } from "@supportinbox/shared";
+import type { Role } from "@chatio/shared";
 import { JwtAuthGuard, RolesGuard, ROLES_KEY, SCOPES_KEY } from "./guards.js";
 import type { JwtClaims } from "../auth/jwt-claims.js";
 

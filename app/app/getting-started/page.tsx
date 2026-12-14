@@ -2,7 +2,14 @@
 
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
-import { Check, Circle, ArrowRight } from "lucide-react"
+import { Check } from "lucide-react"
+
+import { PageHeader } from "@/components/page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress"
 import { api } from "@/lib/api-client"
 
 export default function GettingStartedPage() {
@@ -51,53 +58,54 @@ export default function GettingStartedPage() {
       href: "/app/knowledge",
     },
   ]
-  const completed = steps.filter((s) => s.done).length
+  const completed = steps.filter((step) => step.done).length
+  const percent = Math.round((completed / steps.length) * 100)
 
   return (
     <div className="h-full overflow-y-auto p-6">
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold">Getting started</h1>
-        <p className="text-sm text-muted-foreground">
-          Set up your ChatIO workspace. {completed} of {steps.length} steps complete.
-        </p>
-        <div className="mt-3 h-2 w-full max-w-xl overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#FF7A30] to-[#E4572E] transition-all"
-            style={{ width: `${(completed / steps.length) * 100}%` }}
-          />
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          title="Getting started"
+          description={`Set up your ChatIO workspace. ${completed} of ${steps.length} steps complete.`}
+        />
+
+        <Progress value={percent} aria-label="Setup progress">
+          <ProgressLabel>Setup progress</ProgressLabel>
+          <ProgressValue>{() => `${percent}%`}</ProgressValue>
+        </Progress>
+
+        {/* Steps flow into 2 then 3 columns, so the whole checklist is visible at once. */}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {steps.map((step, index) => (
+            <Item key={step.href} variant="outline" render={<Link href={step.href} />} className="h-full">
+              <ItemMedia variant="icon">{step.done ? <Check /> : index + 1}</ItemMedia>
+              <ItemContent>
+                <ItemTitle>{step.title}</ItemTitle>
+                <ItemDescription>{step.detail}</ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Badge variant={step.done ? "secondary" : "outline"}>{step.done ? "Done" : "To do"}</Badge>
+              </ItemActions>
+            </Item>
+          ))}
         </div>
-      </div>
 
-      <div className="max-w-2xl space-y-3">
-        {steps.map((step) => (
-          <Link
-            key={step.href}
-            href={step.href}
-            className="flex items-center gap-4 rounded-lg border bg-white p-4 transition-colors hover:bg-muted/40"
-          >
-            <span className={step.done ? "text-emerald-600" : "text-muted-foreground"}>
-              {step.done ? <Check className="size-5" /> : <Circle className="size-5" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className={`text-sm font-medium ${step.done ? "text-muted-foreground line-through" : ""}`}>{step.title}</p>
-              <p className="text-xs text-muted-foreground">{step.detail}</p>
-            </div>
-            <ArrowRight className="size-4 text-muted-foreground" />
-          </Link>
-        ))}
-      </div>
-
-      <div className="mt-6 max-w-2xl rounded-lg border bg-white p-5">
-        <h2 className="text-sm font-medium">Connect an AI client</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          After creating an API key, point any MCP client at the endpoint below.
-        </p>
-        <code className="mt-3 block rounded-md bg-muted p-3 text-xs">
-          {process.env.NEXT_PUBLIC_SOCKET_ORIGIN ?? "http://localhost:3101"}/mcp
-        </code>
-        <Link href="/app/settings/api-keys" className="mt-3 inline-block text-xs font-medium text-orange-600 hover:underline">
-          Create an API key →
-        </Link>
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>Connect an AI client</CardTitle>
+            <CardDescription>After creating an API key, point any MCP client at the endpoint below.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <code className="block rounded-md bg-muted p-3 text-xs">
+              {process.env.NEXT_PUBLIC_SOCKET_ORIGIN ?? "http://localhost:3101"}/mcp
+            </code>
+          </CardContent>
+          <CardFooter>
+            <Button variant="link" render={<Link href="/app/settings/api-keys" />}>
+              Explore integrations
+            </Button>
+          </CardFooter>
+        </Card>
       </div>
     </div>
   )

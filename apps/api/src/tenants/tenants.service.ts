@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { nanoid } from "nanoid";
-import type { Role } from "@supportinbox/shared";
+import type { Role } from "@chatio/shared";
 import { AdminPrismaService } from "../prisma/prisma.service.js";
 import { TenantContext } from "../prisma/tenant-context.js";
 import { AuditService } from "../audit/audit.service.js";

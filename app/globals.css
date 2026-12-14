@@ -210,3 +210,29 @@
     animation: none;
   }
 }
+
+/* Dashboard surfaces are squarer than the marketing site (6px base instead of
+   12px). AppShell sets data-dashboard on <html> while the app is open, so the
+   token resolves there and portalled menus and dialogs match. */
+[data-dashboard] {
+  --radius: 0.375rem;
+}
+
+/* Confirmation ring shown on a button right after its action succeeds. */
+@keyframes action-done {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+.action-done {
+  animation: action-done 500ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-done {
+    animation: none;
+  }
+}

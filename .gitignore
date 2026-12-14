@@ -22,6 +22,7 @@ node_modules/
 # production
 /build
 /apps/api/dist/
+/packages/shared/dist/
 /apps/api/src/generated/
 /apps/api/uploads/
 

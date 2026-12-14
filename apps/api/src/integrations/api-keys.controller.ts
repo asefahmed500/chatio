@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from "@nestjs/common";
-import type { CreateConversationInput } from "@supportinbox/shared";
+import type { CreateConversationInput } from "@chatio/shared";
 import { MessagesService } from "../messages/messages.service.js";
 import { ConversationsService } from "../conversations/conversations.service.js";
 import { CurrentUser, RequiresScopes } from "../common/decorators.js";

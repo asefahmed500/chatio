@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/rules-of-hooks -- Playwright fixtures use `use`, which is not a React hook */
 import { test as base, expect, type Page } from "@playwright/test"
 import { login } from "./api"
 

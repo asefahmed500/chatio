@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { createMessageSchema, type CreateMessageInput } from "@supportinbox/shared";
+import { createMessageSchema, type CreateMessageInput } from "@chatio/shared";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { JwtClaims } from "../auth/jwt-claims.js";
 import { AuditService } from "../audit/audit.service.js";

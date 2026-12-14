@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { AuthGuard } from "@nestjs/passport";
-import type { Role } from "@supportinbox/shared";
+import type { Role } from "@chatio/shared";
 import type { JwtClaims } from "../auth/jwt-claims.js";
 
 export const ROLES_KEY = "roles";

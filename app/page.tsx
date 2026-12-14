@@ -19,7 +19,6 @@ import {
   Play,
   RotateCcw,
   Send,
-  Sparkles,
   Users,
   Webhook,
   Zap,
@@ -165,12 +164,7 @@ function Hero() {
 
       <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-6 pt-36 pb-24 lg:grid-cols-[1.05fr_1fr] lg:pt-40 lg:pb-28">
         <motion.div {...reveal} className="max-w-[640px]">
-          <Badge variant="secondary" className="mb-6 gap-2 rounded-full border-border/60 bg-white/70 px-3 py-1.5 backdrop-blur">
-            <Sparkles className="size-3.5 text-primary" />
-            One inbox for every customer conversation
-          </Badge>
-
-          <h1 className="text-[2.65rem] leading-[1.06] font-semibold tracking-[-0.035em] sm:text-[3.6rem] lg:text-[3.9rem]">
+          <h1 className="text-[2.5rem] leading-[1.06] font-semibold tracking-[-0.035em] sm:text-[3.3rem] lg:text-[3.5rem]">
             Support that feels{" "}
             <span className="bg-gradient-to-r from-[var(--brand-from)] to-[var(--brand-to)] bg-clip-text text-transparent">
               human
@@ -178,12 +172,12 @@ function Hero() {
             .
           </h1>
 
-          <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-muted-foreground">
-            ChatIO brings email, web, chat and API requests into one calm, shared inbox. Assign owners,
-            keep notes private, track every promise — and let any system or AI agent plug in through MCP.
+          <p className="mt-5 max-w-md text-[17px] leading-relaxed text-muted-foreground">
+            Email, chat and API requests in one calm, shared inbox. Assign owners, keep notes
+            private, and let any system or AI agent plug in through MCP.
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button className="btn-brand h-11 rounded-full px-6" nativeButton={false} render={<Link href="/register" />}>
               Start for free <ArrowRight className="ml-1.5 size-4" />
             </Button>
@@ -192,8 +186,8 @@ function Hero() {
             </Button>
           </div>
 
-          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-            {["No credit card", "Multi-tenant from day one", "MCP + REST API"].map((item) => (
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+            {["No credit card", "MCP + REST API"].map((item) => (
               <span key={item} className="flex items-center gap-1.5">
                 <Check className="size-3.5 text-primary" /> {item}
               </span>

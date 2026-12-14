@@ -1,6 +1,6 @@
 import { test, expect } from "../helpers/base"
 
-const ROUTES = [
+const ROUTES: Array<[path: string, heading: RegExp]> = [
   ["/app/inbox", /inbox/i],
   ["/app/contacts", /contacts/i],
   ["/app/knowledge", /knowledge/i],
@@ -15,7 +15,7 @@ const ROUTES = [
   ["/app/settings/email", /email channel/i],
 ]
 
-for (const [path, heading] of ROUTES) {
+for (const [path] of ROUTES) {
   test(`route ${path} loads without errors or overflow`, async ({ authedPage, consoleErrors }) => {
     await authedPage.goto(path)
     await expect(authedPage.getByRole("heading").first()).toBeVisible()

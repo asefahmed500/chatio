@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { LoginInput, RegisterInput, SessionUser } from "@supportinbox/shared";
+import type { LoginInput, RegisterInput, SessionUser } from "@chatio/shared";
 import * as argon2 from "argon2";
 import { randomUUID } from "node:crypto";
 import { loadEnv } from "../config/env.js";

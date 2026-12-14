@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import {
   BarChart3,
+  Bell,
   BookOpen,
   CreditCard,
   Inbox,
@@ -13,18 +14,52 @@ import {
   ListChecks,
   LogOut,
   Mail,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Users,
   Webhook,
-  Bell,
-  ChevronDown,
 } from "lucide-react"
+
+import { CommandPalette } from "@/components/command-palette"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Kbd } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar"
 import { api, ApiError } from "@/lib/api-client"
+import { commandKeyLabel, useIsMac } from "@/lib/keyboard"
+import { cn } from "@/lib/utils"
 import { useSession } from "@/stores/session"
+import { LogoMark } from "@/components/logo"
 
 const workspaceLinks = [
   { href: "/app/inbox", label: "Inbox", icon: Inbox },
@@ -44,13 +79,52 @@ const settingsLinks = [
   { href: "/app/getting-started", label: "Getting started", icon: ListChecks },
 ]
 
+type NavLink = (typeof workspaceLinks)[number]
+
+function NavGroup({ label, links, pathname }: { label: string; links: NavLink[]; pathname: string }) {
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {links.map(({ href, label: text, icon: Icon }) => (
+            <SidebarMenuItem key={href}>
+              <SidebarMenuButton render={<Link href={href} />} isActive={pathname === href} tooltip={text}>
+                <Icon />
+                <span>{text}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+/** Collapse or expand the sidebar; the label says what the click will do. */
+function SidebarToggle() {
+  const { state, toggleSidebar } = useSidebar()
+  const collapsed = state === "collapsed"
+  return (
+    <SidebarMenuButton onClick={toggleSidebar} tooltip={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+      {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+      <span>{collapsed ? "Expand" : "Collapse"}</span>
+    </SidebarMenuButton>
+  )
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { token, user, setUser, clearSession } = useSession()
   const [hydrated, setHydrated] = useState(false)
   const [search, setSearch] = useState("")
-  const [openMenu, setOpenMenu] = useState<"notifications" | "user" | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const isMac = useIsMac()
+  // The sidebar only writes its cookie; read it back to restore the user's choice.
+  const [sidebarDefaultOpen] = useState(
+    () => typeof document === "undefined" || !/(?:^|;\s*)sidebar_state=false/.test(document.cookie)
+  )
   const notifications = useQuery({
     queryKey: ["notifications"],
     queryFn: api.notifications,
@@ -60,8 +134,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = useSession.persist.onFinishHydration(() => setHydrated(true))
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration can only be detected after mount
     if (useSession.persist.hasHydrated()) setHydrated(true)
     return unsubscribe
+  }, [])
+
+  // Dashboard surfaces use the squarer radius token (see globals.css).
+  useEffect(() => {
+    document.documentElement.setAttribute("data-dashboard", "")
+    return () => document.documentElement.removeAttribute("data-dashboard")
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
   useEffect(() => {
@@ -85,139 +177,168 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const title =
     [...workspaceLinks, ...settingsLinks].find((link) => pathname === link.href)?.label ??
-    (pathname.startsWith("/app/settings") ? "Settings" : "SupportInbox")
+    (pathname.startsWith("/app/settings") ? "Settings" : "Inbox")
+  const unread = notifications.data?.filter((n) => !n.readAt).length ?? 0
+  const signOut = () => {
+    clearSession()
+    router.replace("/login")
+  }
+  const initials = user?.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("")
 
   return (
-    <div className="flex h-screen bg-[#FAFAF8]">
-      <aside className="flex w-14 shrink-0 flex-col overflow-y-auto border-r bg-white px-2 py-4 md:w-60 md:px-3">
-        <div className="px-1 pb-4 md:px-3">
-          <Link href="/app/inbox" className="flex items-center gap-2 font-semibold tracking-tight">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#FF7A30] to-[#E4572E] text-xs text-white">CI</div>
-            <span className="hidden md:inline">ChatIO</span>
-          </Link>
-          <p className="mt-1 hidden truncate px-1 text-xs text-muted-foreground md:block">{user?.tenantName ?? "Workspace"}</p>
-        </div>
-        <Separator />
-        <nav className="mt-4 space-y-1">
-          <p className="hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground md:block">Workspace</p>
-          {workspaceLinks.map(({ href, label, icon: Icon }) => (
-            <NavLink key={href} href={href} label={label} icon={Icon} active={pathname === href} />
-          ))}
-          <p className="hidden px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground md:block">Configure & integrate</p>
-          {settingsLinks.map(({ href, label, icon: Icon }) => (
-            <NavLink key={href} href={href} label={label} icon={Icon} active={pathname === href} />
-          ))}
-        </nav>
-        <div className="mt-auto pt-4">
-          <Separator />
-          <button
-            onClick={() => {
-              clearSession()
-              router.replace("/login")
+    <SidebarProvider defaultOpen={sidebarDefaultOpen} className="h-svh">
+      <Sidebar collapsible="icon">
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" render={<Link href="/app/inbox" />} tooltip="ChatIO">
+                <LogoMark size={16} />
+                <span>ChatIO</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+          <p className="truncate px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+            {user?.tenantName ?? "Workspace"}
+          </p>
+        </SidebarHeader>
+        <SidebarContent>
+          <NavGroup label="Workspace" links={workspaceLinks} pathname={pathname} />
+          <NavGroup label="Configure & integrate" links={settingsLinks} pathname={pathname} />
+        </SidebarContent>
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarToggle />
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={signOut} tooltip="Sign out">
+                <LogOut />
+                <span>Sign out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+
+      <SidebarInset>
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4">
+          <SidebarTrigger />
+          <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbPage>{title}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (search.trim()) router.push(`/app/inbox?q=${encodeURIComponent(search.trim())}`)
             }}
-            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+            className="hidden lg:block"
           >
-            <LogOut className="size-4 shrink-0" /> <span className="hidden md:inline">Sign out</span>
-          </button>
-        </div>
-      </aside>
+            <InputGroup className="w-64">
+              <InputGroupInput
+                placeholder="Search tickets…"
+                aria-label="Search tickets"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+            </InputGroup>
+          </form>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="relative flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-white px-6">
-          <div className="flex items-center gap-4">
-            <h1 className="text-sm font-medium">{title}</h1>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (search.trim()) router.push(`/app/inbox?q=${encodeURIComponent(search.trim())}`)
-              }}
-              className="hidden md:block"
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Quick actions"
+              title="Quick actions"
+              onClick={() => setPaletteOpen(true)}
             >
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search tickets…"
-                  className="h-9 w-56 pl-8 text-xs"
-                />
-              </div>
-            </form>
-          </div>
+              <Search data-icon="inline-start" />
+              <span className="hidden lg:inline">Quick actions</span>
+              <Kbd className="hidden lg:inline-flex">{commandKeyLabel(isMac)}</Kbd>
+            </Button>
 
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Button variant="ghost" size="icon" onClick={() => setOpenMenu(openMenu === "notifications" ? null : "notifications")}>
-                <Bell className="size-4" />
-                {(notifications.data?.filter((n) => !n.readAt).length ?? 0) > 0 && (
-                  <span className="absolute right-1 top-1 size-2 rounded-full bg-orange-500" />
+            <DropdownMenu>
+              <div className="relative">
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Notifications" />}>
+                  <Bell />
+                </DropdownMenuTrigger>
+                {unread > 0 && (
+                  <span
+                    aria-label={`${unread} unread`}
+                    className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary"
+                  />
                 )}
-              </Button>
-              {openMenu === "notifications" && (
-                <div className="absolute right-0 top-10 z-50 w-80 rounded-lg border bg-white p-2 shadow-lg">
-                  <p className="px-2 py-1 text-xs font-semibold">Notifications</p>
-                  {(notifications.data ?? []).slice(0, 8).map((n) => (
-                    <button
-                      key={String(n.id)}
+              </div>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                  {notifications.isLoading && <DropdownMenuItem disabled>Loading…</DropdownMenuItem>}
+                  {(notifications.data ?? []).slice(0, 8).map((notification) => (
+                    <DropdownMenuItem
+                      key={String(notification.id)}
                       onClick={async () => {
-                        await api.markNotificationRead(String(n.id))
+                        await api.markNotificationRead(String(notification.id))
                         await notifications.refetch()
                       }}
-                      className="block w-full rounded px-2 py-2 text-left text-xs hover:bg-muted"
                     >
-                      <p className="font-medium">{String(n.title)}</p>
-                      <p className="truncate text-muted-foreground">{String(n.body ?? "")}</p>
-                    </button>
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className={cn("truncate font-medium", Boolean(notification.readAt) && "text-muted-foreground")}>
+                          {String(notification.title)}
+                        </span>
+                        <span className="line-clamp-2 text-muted-foreground">{String(notification.body ?? "")}</span>
+                      </span>
+                    </DropdownMenuItem>
                   ))}
-                  {notifications.data?.length === 0 && <p className="p-2 text-xs text-muted-foreground">All caught up.</p>}
-                </div>
-              )}
-            </div>
-            <div className="relative">
-              <button
-                onClick={() => setOpenMenu(openMenu === "user" ? null : "user")}
-                className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted"
-              >
-                <span className="flex size-8 items-center justify-center rounded-full bg-orange-100 text-xs font-medium text-orange-700">
-                  {user?.name?.slice(0, 2).toUpperCase() ?? "??"}
-                </span>
-                <span className="hidden text-xs font-medium sm:block">{user?.name ?? "Agent"}</span>
-                <ChevronDown className="size-3 text-muted-foreground" />
-              </button>
-              {openMenu === "user" && (
-                <div className="absolute right-0 top-10 z-50 w-56 rounded-lg border bg-white p-3 shadow-lg">
-                  <p className="text-sm font-medium">{user?.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
-                  <p className="mt-1 text-[10px] uppercase tracking-wide text-orange-600">{user?.role}</p>
-                  <Separator className="my-2" />
-                  <Link href="/app/settings" className="block rounded px-2 py-1.5 text-xs hover:bg-muted" onClick={() => setOpenMenu(null)}>Workspace settings</Link>
-                  <button
-                    onClick={() => { clearSession(); router.replace("/login") }}
-                    className="block w-full rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
-                  >
+                  {!notifications.isLoading && (notifications.data ?? []).length === 0 && (
+                    <DropdownMenuItem disabled>All caught up.</DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" aria-label="Account menu" />}>
+                <Avatar size="sm">
+                  <AvatarFallback>{initials || "??"}</AvatarFallback>
+                </Avatar>
+                <span className="hidden sm:block">{user?.name ?? "Agent"}</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    <span className="block">{user?.name}</span>
+                    <span className="block font-normal text-muted-foreground">{user?.email}</span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem render={<Link href="/app/settings" />}>Workspace settings</DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={signOut}>
+                    <LogOut />
                     Sign out
-                  </button>
-                </div>
-              )}
-            </div>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
-      </div>
-    </div>
-  )
-}
 
-function NavLink({ href, label, icon: Icon, active }: { href: string; label: string; icon: React.ElementType; active: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-        active ? "bg-orange-50 font-medium text-orange-700" : "text-muted-foreground hover:bg-muted"
-      }`}
-    >
-      <Icon className="size-4 shrink-0" />
-      <span className="hidden md:inline">{label}</span>
-    </Link>
+        <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+      </SidebarInset>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </SidebarProvider>
   )
 }

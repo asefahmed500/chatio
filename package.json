@@ -10,11 +10,11 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "dev:api": "pnpm --filter @supportinbox/api dev",
-    "build:api": "pnpm --filter @supportinbox/shared build && pnpm --filter @supportinbox/api build",
-    "start:api": "pnpm --filter @supportinbox/api start",
-    "migrate": "pnpm --filter @supportinbox/api exec prisma migrate dev",
-    "db:generate": "pnpm --filter @supportinbox/shared build && pnpm --filter @supportinbox/api exec prisma generate"
+    "dev:api": "pnpm --filter @chatio/api dev",
+    "build:api": "pnpm --filter @chatio/shared build && pnpm --filter @chatio/api build",
+    "start:api": "pnpm --filter @chatio/api start",
+    "migrate": "pnpm --filter @chatio/api exec prisma migrate dev",
+    "db:generate": "pnpm --filter @chatio/shared build && pnpm --filter @chatio/api exec prisma generate"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

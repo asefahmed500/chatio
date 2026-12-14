@@ -14,7 +14,7 @@ test.describe("Authentication & authorization", () => {
     expect(consoleErrors.filter((e) => !e.includes("favicon"))).toEqual([])
   })
 
-  test("registration creates tenant in database and enters inbox", async ({ page, request }) => {
+  test("registration creates tenant in database and enters inbox", async ({ page }) => {
     const suffix = `reg${Date.now().toString().slice(-7)}`
     await page.goto("/register")
     await page.getByLabel("Your name").fill("QA Owner")
@@ -54,7 +54,7 @@ test.describe("Authentication & authorization", () => {
   test("session persists after reload and logout clears it", async ({ authedPage }) => {
     await authedPage.reload()
     await expect(authedPage).toHaveURL(/\/app\/inbox/)
-    await authedPage.locator("aside").getByRole("button", { name: "Sign out" }).click()
+    await authedPage.getByRole("button", { name: "Sign out" }).click()
     await expect(authedPage).toHaveURL(/\/login/)
   })
 

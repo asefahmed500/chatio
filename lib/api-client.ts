@@ -77,6 +77,9 @@ export const api = {
     request<Conversation>("/conversations", { method: "POST", body }),
   updateConversation: (id: string, body: Record<string, unknown>) =>
     request<Conversation>(`/conversations/${id}`, { method: "PATCH", body }),
+  /** Applies one change set to many conversations. Returns how many were updated. */
+  bulkConversations: (ids: string[], changes: Record<string, unknown>) =>
+    request<number>("/conversations/bulk", { method: "POST", body: { ids, changes } }),
   assignToMe: (id: string) => request<Conversation>(`/conversations/${id}/assign-me`, { method: "POST" }),
   resolve: (id: string) => request<Conversation>(`/conversations/${id}/resolve`, { method: "POST" }),
   messages: (id: string) => request<MessagePage>(`/conversations/${id}/messages`),
